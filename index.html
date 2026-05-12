@@ -14,58 +14,74 @@
 <body class="bg-gray-50 text-gray-800 h-[100dvh] overflow-hidden">
     <div id="app" class="flex h-full" v-cloak>
         
-        <!-- 左侧：会话管理器 (Sidebar) -->
-        <div class="w-72 bg-white border-r border-gray-200 flex flex-col shadow-sm z-10">
-            <div class="p-4 border-b border-gray-200 flex justify-between items-center bg-gray-50">
-                <h1 class="font-bold text-lg text-gray-700">历史会话</h1>
-                <button @click="showAddModal = true" class="text-blue-500 hover:text-blue-600 transition">
-                    <i class="fa-solid fa-plus text-xl"></i>
-                </button>
-            </div>
-            
-            <div class="flex-1 overflow-y-auto">
-                <div v-if="sessions.length === 0" class="p-6 text-center text-gray-400 text-sm">
-                    暂无会话，请点击右上角添加
-                </div>
-                <div v-for="(session, index) in sessions" :key="session.id" 
-                     @click="selectSession(session)"
-                     class="p-4 border-b border-gray-100 cursor-pointer hover:bg-blue-50 transition relative group"
-                     :class="{'bg-blue-50 border-l-4 border-l-blue-500': activeSession?.id === session.id}">
-                    <div class="font-semibold text-gray-800">{{ session.name }}</div>
-                    <div class="text-xs text-gray-500 truncate mt-1">{{ session.url }}</div>
-                    <!-- 删除按钮 -->
-                    <button @click.stop="deleteSession(index)" class="absolute right-4 top-1/2 -translate-y-1/2 text-red-400 opacity-0 group-hover:opacity-100 transition">
-                        <i class="fa-solid fa-trash"></i>
+              <!-- 左侧：会话管理器 (Sidebar) -->
+        <!-- 【修改】：增加动态宽度和过渡动画 -->
+        <div :class="isSidebarOpen ? 'w-72 border-r' : 'w-0 border-none'" class="bg-white border-gray-200 flex flex-col shadow-sm z-20 transition-all duration-300 shrink-0 overflow-hidden relative">
+            <!-- 【新增】：内部绝对定位固定宽度容器，防止折叠时列表文字被挤压换行乱跳 -->
+            <div class="w-72 h-full flex flex-col absolute inset-y-0 left-0">
+                <div class="p-4 border-b border-gray-200 flex justify-between items-center bg-gray-50 shrink-0">
+                    <h1 class="font-bold text-lg text-gray-700">历史会话</h1>
+                    <button @click="showAddModal = true" class="text-blue-500 hover:text-blue-600 transition">
+                        <i class="fa-solid fa-plus text-xl"></i>
                     </button>
+                </div>
+                
+                <div class="flex-1 overflow-y-auto">
+                    <div v-if="sessions.length === 0" class="p-6 text-center text-gray-400 text-sm">
+                        暂无会话，请点击右上角添加
+                    </div>
+                    <div v-for="(session, index) in sessions" :key="session.id" 
+                         @click="selectSession(session)"
+                         class="p-4 border-b border-gray-100 cursor-pointer hover:bg-blue-50 transition relative group"
+                         :class="{'bg-blue-50 border-l-4 border-l-blue-500': activeSession?.id === session.id}">
+                        <div class="font-semibold text-gray-800">{{ session.name }}</div>
+                        <div class="text-xs text-gray-500 truncate mt-1">{{ session.url }}</div>
+                        <button @click.stop="deleteSession(index)" class="absolute right-4 top-1/2 -translate-y-1/2 text-red-400 opacity-0 group-hover:opacity-100 transition">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
 
         <!-- 右侧：聊天详情页 -->
         <div class="flex-1 flex flex-col bg-gray-50 relative h-full overflow-hidden">
-            <template v-if="activeSession">
-                <!-- 顶部导航栏 -->
-                <div class="h-16 bg-white border-b border-gray-200 flex justify-between items-center px-6 shadow-sm z-10 shrink-0">
-                    <div class="flex items-center space-x-3">
+            
+            <!-- 【修改】：将顶部导航栏统一提到外层，无论有没有连接 Session 都能看到侧边栏开关 -->
+            <div class="h-16 bg-white border-b border-gray-200 flex justify-between items-center px-6 shadow-sm z-10 shrink-0">
+                <div class="flex items-center space-x-3">
+                    <!-- 【新增】：控制侧边栏开关的汉堡按钮 -->
+                    <button @click="isSidebarOpen = !isSidebarOpen" class="text-gray-500 hover:text-blue-500 transition mr-2" title="切换侧边栏">
+                        <i class="fa-solid fa-bars text-xl"></i>
+                    </button>
+                    
+                    <template v-if="activeSession">
                         <div :class="isConnected ? 'bg-green-500' : 'bg-red-500'" class="w-3 h-3 rounded-full shadow-inner"></div>
                         <h2 class="font-bold text-lg">{{ activeSession.name }}</h2>
-                        <span class="text-sm text-gray-400 bg-gray-100 px-2 py-0.5 rounded">{{ activeSession.url }}</span>
-                    </div>
-                    <div class="flex space-x-4">
-                        <button @click="toggleConnection" :class="isConnected ? 'text-red-500 hover:text-red-600' : 'text-blue-500 hover:text-blue-600'" class="transition font-medium">
-                            <i class="fa-solid" :class="isConnected ? 'fa-link-slash' : 'fa-link'"></i> 
-                            {{ isConnected ? '断开连接' : '连接' }}
-                        </button>
-                        <button @click="clearMessages" class="text-gray-500 hover:text-gray-700 transition font-medium">
-                            <i class="fa-solid fa-eraser"></i> 清屏
-                        </button>
-                    </div>
+                        <span class="text-sm text-gray-400 bg-gray-100 px-2 py-0.5 rounded hidden sm:inline-block">{{ activeSession.url }}</span>
+                    </template>
+                    <template v-else>
+                        <h2 class="font-bold text-lg text-gray-400">未选择会话</h2>
+                    </template>
                 </div>
+                
+                <div class="flex space-x-4" v-if="activeSession">
+                    <button @click="toggleConnection" :class="isConnected ? 'text-red-500 hover:text-red-600' : 'text-blue-500 hover:text-blue-600'" class="transition font-medium">
+                        <i class="fa-solid" :class="isConnected ? 'fa-link-slash' : 'fa-link'"></i> 
+                        <span class="hidden sm:inline-block">{{ isConnected ? '断开连接' : '连接' }}</span>
+                    </button>
+                    <button @click="clearMessages" class="text-gray-500 hover:text-gray-700 transition font-medium">
+                        <i class="fa-solid fa-eraser"></i> <span class="hidden sm:inline-block">清屏</span>
+                    </button>
+                </div>
+            </div>
 
+            <!-- 主内容区 -->
+            <template v-if="activeSession">
                 <!-- 消息列表区 -->
                 <div class="flex-1 overflow-y-auto p-6 space-y-4" id="message-container">
                     <div v-for="msg in currentMessages" :key="msg.id" class="flex" :class="msg.type === 'send' ? 'justify-end' : 'justify-start'">
-                        <div class="max-w-[70%] flex flex-col" :class="msg.type === 'send' ? 'items-end' : 'items-start'">
+                        <div class="max-w-[85%] sm:max-w-[70%] flex flex-col" :class="msg.type === 'send' ? 'items-end' : 'items-start'">
                             <div class="px-4 py-2.5 rounded-2xl shadow-sm whitespace-pre-wrap break-words"
                                  :class="getMessageClass(msg)">
                                 {{ getDisplayContent(msg) }}
@@ -78,9 +94,7 @@
                 <!-- 底部输入框区 -->
                 <div class="p-4 bg-white border-t border-gray-200 shrink-0">
                     <div class="flex space-x-2 bg-gray-100 rounded-xl p-1 border border-gray-200 focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100 transition">
-                        
-                        <!-- 历史记录下拉菜单 (这里用 title 提示可以使用上下方向键) -->
-                        <div class="flex items-center px-3 text-gray-400 border-r border-gray-200" title="在输入框按 ↑ ↓ 键快速切换历史指令">
+                        <div class="flex items-center px-3 text-gray-400 border-r border-gray-200 cursor-pointer hover:text-blue-500 transition" title="在输入框按 ↑ ↓ 键快速切换历史指令">
                             <i class="fa-solid fa-clock-rotate-left"></i>
                         </div>
                         
@@ -134,6 +148,7 @@
         createApp({
             setup() {
                 // 状态管理
+                const isSidebarOpen = ref(true);
                 const sessions = ref([]);
                 const activeSession = ref(null);
                 const showAddModal = ref(false);
@@ -351,7 +366,7 @@
                 };
 
                 return {
-                    sessions, activeSession, showAddModal, newSession, isConnected, currentMessages, inputText,
+                    isSidebarOpen, sessions, activeSession, showAddModal, newSession, isConnected, currentMessages, inputText,
                     saveSession, deleteSession, selectSession, toggleConnection, sendMessage, clearMessages,
                     getMessageClass, getDisplayContent, historyUp, historyDown
                 };
